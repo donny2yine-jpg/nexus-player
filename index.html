@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Nexus Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0b14;
+    --panel:#14141f;
+    --panel-2:#1c1c2b;
+    --line:#2a2a3d;
+    --magenta:#ff2fd0;
+    --cyan:#00e5ff;
+    --text:#f0f0f5;
+    --text-dim:#8f8fa8;
+    --danger:#ff5470;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:radial-gradient(circle at 20% -10%, #241a35 0%, var(--bg) 45%);
+    color:var(--text);
+    font-family:'Inter', system-ui, sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    -webkit-tap-highlight-color:transparent;
+  }
+  header{
+    padding:20px 20px 16px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    border-bottom:1px solid var(--line);
+  }
+  h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:20px;
+    letter-spacing:0.02em;
+    background:linear-gradient(90deg, var(--cyan), var(--magenta));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  #authStatus{ font-size:12px; color:var(--text-dim); }
+  main{
+    flex:1;
+    padding:20px;
+    max-width:720px;
+    width:100%;
+    margin:0 auto;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  .btn{
+    appearance:none;
+    border:1px solid var(--line);
+    background:var(--panel-2);
+    color:var(--text);
+    padding:12px 18px;
+    border-radius:10px;
+    font-family:'Inter', sans-serif;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+    transition:border-color .15s, transform .1s;
+  }
+  .btn:hover{ border-color:var(--cyan); }
+  .btn:active{ transform:scale(0.97); }
+  .btn-primary{
+    background:linear-gradient(90deg, rgba(0,229,255,0.15), rgba(255,47,208,0.15));
+    border-color:var(--cyan);
+  }
+  .btn:disabled{ opacity:0.4; cursor:not-allowed; }
+  #folderLabel{
+    font-size:13px;
+    color:var(--text-dim);
+  }
+  #folderLabel span{ color:var(--text); font-weight:600; }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px;
+  }
+  #trackList{
+    list-style:none;
+    max-height:48vh;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  #trackList li{
+    padding:10px 12px;
+    border-radius:8px;
+    font-size:14px;
+    color:var(--text-dim);
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    border:1px solid transparent;
+  }
+  #trackList li:hover{ background:var(--panel-2); }
+  #trackList li.active{
+    color:var(--text);
+    background:var(--panel-2);
+    border-color:var(--magenta);
+  }
+  #trackList li .idx{
+    color:var(--text-dim);
+    font-variant-numeric:tabular-nums;
+    width:22px;
+    flex-shrink:0;
+    font-size:12px;
+  }
+  #trackList li.active .idx{ color:var(--cyan); }
+  #nowPlaying{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:16px;
+    margin-bottom:2px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  #loadingNote{ font-size:12px; color:var(--text-dim); min-height:16px; }
+  .player-controls{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-top:12px;
+  }
+  audio{
+    width:100%;
+    margin-top:10px;
+    accent-color:var(--magenta);
+  }
+  .empty{
+    color:var(--text-dim);
+    font-size:14px;
+    line-height:1.6;
+  }
+  .empty code{
+    background:var(--panel-2);
+    padding:2px 6px;
+    border-radius:4px;
+    font-size:12px;
+  }
+  footer{
+    padding:16px 20px 28px;
+    text-align:center;
+    font-size:11px;
+    color:var(--text-dim);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>NEXUS PLAYER</h1>
+  <div id="authStatus">not signed in</div>
+</header>
+
+<main>
+  <div class="card empty" id="setupNote" style="display:none;">
+    This copy hasn't been configured yet. Open the file and set <code>CLIENT_ID</code> and <code>API_KEY</code>
+    near the top of the &lt;script&gt; tag. See the setup steps Orion gave you.
+  </div>
+
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <button class="btn btn-primary" id="signInBtn">Sign in with Google</button>
+    <button class="btn" id="chooseFolderBtn" disabled>Choose folder</button>
+  </div>
+
+  <div id="folderLabel"></div>
+
+  <div class="card" id="playerCard" style="display:none;">
+    <div id="nowPlaying">—</div>
+    <div id="loadingNote"></div>
+    <audio id="audio" controls preload="none"></audio>
+    <div class="player-controls">
+      <button class="btn" id="prevBtn">◀ Prev</button>
+      <button class="btn" id="nextBtn">Next ▶</button>
+    </div>
+  </div>
+
+  <div class="card" id="listCard" style="display:none;">
+    <ul id="trackList"></ul>
+  </div>
+</main>
+
+<footer>Streams straight from your Google Drive. Nothing is uploaded anywhere.</footer>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js"></script>
+<script>
+/* =========================================================
+   CONFIG — fill these in after the Google Cloud setup steps.
+   ========================================================= */
+const CLIENT_ID = '137519681301-k71s9dq4ftnjoqsaomam1buckrjj3i5q.apps.googleusercontent.com';
+const API_KEY   = 'AIzaSyBjxdht6Twtn6D_54rXtF25XgK0Zu4b6N0';
+const SCOPE     = 'https://www.googleapis.com/auth/drive.readonly';
+/* ========================================================= */
+
+let accessToken = null;
+let tokenClient = null;
+let pickerLoaded = false;
+let gapiLoaded = false;
+
+let playlist = [];       // {id, name}
+let currentIndex = -1;
+let blobCache = {};      // index -> object URL
+
+const $ = (id) => document.getElementById(id);
+const authStatus = $('authStatus');
+const signInBtn = $('signInBtn');
+const chooseFolderBtn = $('chooseFolderBtn');
+const folderLabel = $('folderLabel');
+const playerCard = $('playerCard');
+const listCard = $('listCard');
+const trackListEl = $('trackList');
+const nowPlaying = $('nowPlaying');
+const loadingNote = $('loadingNote');
+const audio = $('audio');
+const prevBtn = $('prevBtn');
+const nextBtn = $('nextBtn');
+
+if (CLIENT_ID.includes('YOUR_OAUTH') || API_KEY.includes('YOUR_API_KEY')) {
+  $('setupNote').style.display = 'block';
+}
+
+// ---- Google API bootstrapping ----
+window.onload = () => {
+  gapi.load('client:picker', () => {
+    gapiLoaded = true;
+    pickerLoaded = true;
+  });
+
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPE,
+    callback: (resp) => {
+      if (resp.error) {
+        authStatus.textContent = 'sign-in failed: ' + resp.error;
+        return;
+      }
+      accessToken = resp.access_token;
+      authStatus.textContent = 'signed in';
+      chooseFolderBtn.disabled = false;
+    }
+  });
+};
+
+signInBtn.addEventListener('click', () => {
+  tokenClient.requestAccessToken({ prompt: accessToken ? '' : 'consent' });
+});
+
+// Silent refresh helper — used when a Drive call comes back 401
+function refreshToken() {
+  return new Promise((resolve) => {
+    tokenClient.callback = (resp) => {
+      if (!resp.error) accessToken = resp.access_token;
+      resolve();
+    };
+    tokenClient.requestAccessToken({ prompt: '' });
+  });
+}
+
+async function driveFetch(url, opts = {}, retried = false) {
+  opts.headers = Object.assign({}, opts.headers, { Authorization: `Bearer ${accessToken}` });
+  const res = await fetch(url, opts);
+  if (res.status === 401 && !retried) {
+    await refreshToken();
+    return driveFetch(url, opts, true);
+  }
+  return res;
+}
+
+// ---- Folder picking ----
+chooseFolderBtn.addEventListener('click', () => {
+  if (!pickerLoaded) { alert('Still loading Google Picker, try again in a second.'); return; }
+  const view = new google.picker.DocsView(google.picker.ViewId.FOLDERS)
+    .setSelectFolderEnabled(true)
+    .setIncludeFolders(true);
+  const picker = new google.picker.PickerBuilder()
+    .setOAuthToken(accessToken)
+    .setDeveloperKey(API_KEY)
+    .addView(view)
+    .setTitle('Pick a folder to play')
+    .setCallback(pickerCallback)
+    .build();
+  picker.setVisible(true);
+});
+
+function pickerCallback(data) {
+  if (data.action !== google.picker.Action.PICKED) return;
+  const folder = data.docs[0];
+  folderLabel.innerHTML = `Folder: <span>${escapeHtml(folder.name)}</span>`;
+  loadFolder(folder.id);
+}
+
+async function loadFolder(folderId) {
+  trackListEl.innerHTML = '';
+  playlist = [];
+  currentIndex = -1;
+  blobCache = {};
+  audio.pause();
+  audio.removeAttribute('src');
+  nowPlaying.textContent = 'loading folder…';
+  playerCard.style.display = 'block';
+  listCard.style.display = 'block';
+
+  const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'audio/' and trashed = false`);
+  const url = `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=name&fields=files(id,name,mimeType)&pageSize=200&key=${API_KEY}`;
+  const res = await driveFetch(url);
+  const data = await res.json();
+
+  if (!data.files || data.files.length === 0) {
+    nowPlaying.textContent = 'no audio files found in that folder';
+    return;
+  }
+
+  playlist = data.files.map(f => ({ id: f.id, name: f.name }));
+  renderList();
+  playTrack(0);
+}
+
+function renderList() {
+  trackListEl.innerHTML = '';
+  playlist.forEach((track, i) => {
+    const li = document.createElement('li');
+    li.dataset.index = i;
+    li.innerHTML = `<span class="idx">${i + 1}</span><span>${escapeHtml(track.name)}</span>`;
+    li.addEventListener('click', () => playTrack(i));
+    trackListEl.appendChild(li);
+  });
+}
+
+function highlightActive() {
+  [...trackListEl.children].forEach((li, i) => {
+    li.classList.toggle('active', i === currentIndex);
+  });
+  const activeEl = trackListEl.children[currentIndex];
+  if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+}
+
+async function getTrackBlobUrl(index) {
+  if (blobCache[index]) return blobCache[index];
+  const track = playlist[index];
+  const url = `https://www.googleapis.com/drive/v3/files/${track.id}?alt=media&key=${API_KEY}`;
+  const res = await driveFetch(url);
+  if (!res.ok) throw new Error('fetch failed: ' + res.status);
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  blobCache[index] = objUrl;
+  return objUrl;
+}
+
+async function playTrack(index) {
+  if (index < 0 || index >= playlist.length) return;
+  currentIndex = index;
+  highlightActive();
+  nowPlaying.textContent = playlist[index].name;
+  loadingNote.textContent = 'loading…';
+  try {
+    const src = await getTrackBlobUrl(index);
+    audio.src = src;
+    await audio.play();
+    loadingNote.textContent = '';
+    prefetchNext(index + 1);
+  } catch (e) {
+    loadingNote.textContent = 'could not load this track — skipping';
+    setTimeout(() => playTrack(index + 1), 800);
+  }
+}
+
+async function prefetchNext(index) {
+  if (index >= playlist.length || blobCache[index]) return;
+  try { await getTrackBlobUrl(index); } catch (e) { /* ignore, will retry on play */ }
+}
+
+audio.addEventListener('ended', () => playTrack(currentIndex + 1));
+nextBtn.addEventListener('click', () => playTrack(currentIndex + 1));
+prevBtn.addEventListener('click', () => playTrack(currentIndex - 1));
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+</body>
+</html>
